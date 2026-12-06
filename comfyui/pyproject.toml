@@ -1,0 +1,15 @@
+[project]
+name = "comfyui-mininfer"
+description = "Accelerate MiniMax H3 audio/video workflows in ComfyUI on Apple Silicon with Burn and mini-neptune"
+version = "0.1.0"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/mininfer/minimax-h3"
+
+[tool.comfy]
+PublisherId = "mininfer"
+DisplayName = "ComfyUI-mininfer (MiniMax H3 Metal)"
+Icon = ""

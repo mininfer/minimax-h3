@@ -1,0 +1,25 @@
+[package]
+name = "minimax_h3_py"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+build = "build.rs"
+description = "PyO3 native Apple Metal extension for MiniMax H3 and Mini-Neptune (ComfyUI backend)"
+
+[lib]
+name = "_minimax_h3"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["extension-module"]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+minimax_h3 = { path = "../minimax_h3", default-features = false, features = ["neptune"] }
+anyhow = "1"
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+pyo3-build-config = "0.30"

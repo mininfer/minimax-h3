@@ -1,0 +1,33 @@
+{
+  "1": {
+    "class_type": "MininferH3ModelLoader",
+    "inputs": {
+      "dit_model": "minimax_h3_image_pruned-UD-Q4_K_XL.gguf",
+      "text_encoder": "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+      "tokenizer": "qwen3vl_tokenizer/tokenizer.json",
+      "video_vae": "(none)",
+      "image_vae": "minimax_h3_image_vae_fp16.safetensors",
+      "audio_vae": "(none)"
+    }
+  },
+  "2": {
+    "class_type": "MininferH3GenerateImage",
+    "inputs": {
+      "models": ["1", 0],
+      "prompt": "Architectural photograph of a minimalist timber pavilion beside a misty alpine lake at dawn, mirror reflection.",
+      "width": 1024,
+      "height": 1024,
+      "steps": 7,
+      "seed": 42,
+      "dtype": "f32",
+      "stream_weights": true
+    }
+  },
+  "3": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": ["2", 0],
+      "filename_prefix": "mininfer_H3Image"
+    }
+  }
+}

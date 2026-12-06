@@ -1,0 +1,19 @@
+{
+  "family": "image",
+  "dit": "~/ComfyUI/models/diffusion_models/minimax_h3_image_bf16.safetensors",
+  "image_vae": "~/ComfyUI/models/vae/minimax_h3_image_vae_fp16.safetensors",
+  "video_vae": "~/ComfyUI/models/vae/minimax_h3_video_vae_fp16.safetensors",
+  "audio_vae": "",
+  "text_encoder": "~/ComfyUI/models/text_encoders/qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+  "tokenizer": "~/ComfyUI/models/text_encoders/qwen3vl_tokenizer/tokenizer.json",
+  "prompt": "Editorial studio photograph of a small red toy car on a sunlit weathered oak table, crisp directional morning light, natural film grain.",
+  "conditions": [],
+  "width": 1024,
+  "height": 1024,
+  "frames": 1,
+  "steps": 7,
+  "seed": 42,
+  "dtype": "bf16",
+  "stream_weights": false,
+  "trace_steps": false
+}

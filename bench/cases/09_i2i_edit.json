@@ -1,0 +1,26 @@
+{
+  "family": "image",
+  "dit": "~/ComfyUI/models/diffusion_models/minimax_h3_image_bf16.safetensors",
+  "image_vae": "~/ComfyUI/models/vae/minimax_h3_image_vae_fp16.safetensors",
+  "video_vae": "~/ComfyUI/models/vae/minimax_h3_video_vae_fp16.safetensors",
+  "audio_vae": "",
+  "text_encoder": "~/ComfyUI/models/text_encoders/qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+  "tokenizer": "~/ComfyUI/models/text_encoders/qwen3vl_tokenizer/tokenizer.json",
+  "prompt": "Place the red toy car from Picture 1 beside a steaming ceramic coffee cup on a rainy window ledge at dusk, soft warm reflection.",
+  "conditions": [
+    {
+      "kind": "image",
+      "path": "bench/assets/first.png",
+      "width": 512,
+      "height": 288
+    }
+  ],
+  "width": 1024,
+  "height": 1024,
+  "frames": 1,
+  "steps": 7,
+  "seed": 42,
+  "dtype": "bf16",
+  "stream_weights": false,
+  "trace_steps": false
+}

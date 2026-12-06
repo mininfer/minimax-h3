@@ -1,0 +1,36 @@
+{
+  "1": {
+    "class_type": "MininferH3ModelLoader",
+    "inputs": {
+      "dit_model": "minimax_h3_fl2va_pruned_bf16.safetensors",
+      "text_encoder": "qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+      "tokenizer": "qwen3vl_tokenizer/tokenizer.json",
+      "video_vae": "minimax_h3_video_vae_fp16.safetensors",
+      "image_vae": "(none)",
+      "audio_vae": "minimax_h3_audio_vae_fp32.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "MininferH3GenerateAV",
+    "inputs": {
+      "models": ["1", 0],
+      "family": "fl2va",
+      "prompt": "A small red toy car drives slowly across a sunlit wooden table. The wheels make a soft rolling sound.",
+      "width": 512,
+      "height": 288,
+      "frames": 73,
+      "steps": 10,
+      "seed": 42,
+      "dtype": "bf16",
+      "stream_weights": true,
+      "save_mp4": true,
+      "filename_prefix": "mininfer_T2VA"
+    }
+  },
+  "3": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": ["2", 1]
+    }
+  }
+}

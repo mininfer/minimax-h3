@@ -1,0 +1,18 @@
+{
+  "family": "fl2va",
+  "dit": "~/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned_bf16.safetensors",
+  "video_vae": "~/ComfyUI/models/vae/minimax_h3_video_vae_fp16.safetensors",
+  "audio_vae": "~/ComfyUI/models/vae/minimax_h3_audio_vae_fp32.safetensors",
+  "text_encoder": "~/ComfyUI/models/text_encoders/qwen3vl_32b_minimax_h3-Q4_K_M.gguf",
+  "tokenizer": "~/ComfyUI/models/text_encoders/qwen3vl_tokenizer/tokenizer.json",
+  "prompt": "A small red toy car drives slowly across a sunlit wooden table. The wheels make a soft rolling sound. Static camera, natural daylight.",
+  "conditions": [],
+  "width": 512,
+  "height": 288,
+  "frames": 73,
+  "steps": 10,
+  "seed": 42,
+  "dtype": "bf16",
+  "stream_weights": false,
+  "trace_steps": false
+}

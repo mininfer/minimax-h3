@@ -1,0 +1,48 @@
+[package]
+name = "minimax_h3"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[features]
+default = ["ui", "neptune"]
+ui = ["dep:slint", "dep:rfd", "dep:slint-build"]
+neptune = ["dep:mini-neptune"]
+autodiff = ["burn/autodiff", "burn-dispatch/autodiff", "custom_linear/autodiff"]
+cuda = ["burn-dispatch/cuda"]
+rocm = ["burn-dispatch/rocm"]
+
+[dependencies]
+mini-neptune = { path = "../../../mini-neptune", default-features = false, optional = true }
+custom_linear = { path = "../custom_linear", default-features = false }
+burn = { workspace = true, features = ["std", "store", "safetensors", "extension", "fusion"] }
+burn-cubecl = { workspace = true, features = ["std", "autotune", "fusion", "persistence"] }
+burn-dispatch = { workspace = true, features = ["std", "cubecl", "fusion"] }
+cubecl = { workspace = true, features = ["std", "persistence"] }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "1.18", optional = true }
+rfd = { version = "0.18", optional = true }
+bytemuck = "1"
+half = { version = "2", features = ["bytemuck"] }
+libc = "0.2"
+memmap2 = "0.9"
+rand = "0.9"
+rand_distr = "0.5"
+safetensors = "0.8"
+tokenizers = { version = "0.22", default-features = false, features = ["onig"] }
+contracts = "0.6"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+custom_linear = { path = "../custom_linear", default-features = false, features = ["metal"] }
+
+[target.'cfg(not(target_vendor = "apple"))'.dependencies]
+burn-dispatch = { workspace = true, features = ["wgpu"] }
+
+[build-dependencies]
+slint-build = { version = "1.18", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

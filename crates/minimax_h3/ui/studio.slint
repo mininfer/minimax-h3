@@ -1,0 +1,1336 @@
+import {
+    ComboBox,
+    LineEdit,
+    Palette,
+    ScrollView,
+    SpinBox,
+    TextEdit,
+} from "std-widgets.slint";
+
+global Theme {
+    // Surfaces (strictly neutral R == G == B)
+    out property <color> canvas: #f2f2f2;
+    out property <color> topbar: #f8f8f8;
+    out property <color> panel: #ffffff;
+    out property <color> subtle: #fafafa;
+    out property <color> groove: #ebebeb;
+    out property <color> hover-surface: #f0f0f0;
+    out property <color> selected-surface: #ececec;
+    out property <color> dark-canvas: #141414;
+    out property <color> dark-pill: #1f1f1fcc;
+    out property <color> scrim: #00000059;
+
+    // Borders & dividers
+    out property <color> border: #dedede;
+    out property <color> border-strong: #cccccc;
+    out property <color> border-selected: #8a8a8a;
+    out property <color> divider: #eaeaea;
+
+    // Primary monochrome action
+    out property <color> primary: #222222;
+    out property <color> primary-hover: #111111;
+    out property <color> primary-disabled: #9e9e9e;
+
+    // Typography hierarchy
+    out property <color> ink: #1a1a1a;
+    out property <color> ink-secondary: #555555;
+    out property <color> ink-muted: #767676;
+    out property <color> ink-disabled: #a6a6a6;
+
+    // Progress & stage segments
+    out property <color> stage-done: #333333;
+    out property <color> stage-active: #7a7a7a;
+    out property <color> stage-pending: #e3e3e3;
+}
+
+export struct HistoryCardData {
+    id: string,
+    icon: string,
+    status: string,
+    prompt: string,
+    meta: string,
+    selected: bool,
+}
+
+export struct MediaItemData {
+    index: int,
+    kind-label: string,
+    name: string,
+    path: string,
+    is-video: bool,
+    use-soundtrack: bool,
+    soundtrack-label: string,
+}
+
+export struct ModelSlotData {
+    key: string,
+    label: string,
+    path: string,
+    ready: bool,
+}
+
+component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 36px;
+    border-radius: 6px;
+    background: !root.enabled
+        ? Theme.primary-disabled
+        : (touch.has-hover ? Theme.primary-hover : Theme.primary);
+
+    Text {
+        text: root.text;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SecondaryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 30px;
+    min-width: 72px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: !root.enabled
+        ? Theme.subtle
+        : (touch.has-hover ? Theme.hover-surface : Theme.panel);
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.ink : Theme.ink-disabled;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component DashedAddButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 30px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.border-selected : Theme.border-strong;
+    background: touch.has-hover ? Theme.hover-surface : Theme.subtle;
+
+    Text {
+        text: root.text;
+        color: Theme.ink-secondary;
+        font-size: 11px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component TextLinkButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 22px;
+    width: label.preferred-width + 8px;
+    background: transparent;
+
+    label := Text {
+        text: root.text;
+        color: !root.enabled
+            ? Theme.ink-disabled
+            : (touch.has-hover ? Theme.ink : Theme.ink-secondary);
+        font-size: 11px;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component ModeTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    border-radius: 4px;
+    background: root.active ? Theme.panel : (touch.has-hover ? #e2e2e2 : transparent);
+    border-width: root.active ? 1px : 0px;
+    border-color: Theme.border;
+
+    Text {
+        text: root.label;
+        color: root.active ? Theme.ink : Theme.ink-muted;
+        font-size: 12px;
+        font-weight: root.active ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component StudioWindow inherits Window {
+    title: "mininfer Studio";
+    min-width: 940px;
+    min-height: 660px;
+    preferred-width: 1120px;
+    preferred-height: 740px;
+    background: Theme.canvas;
+
+    init => {
+        Palette.color-scheme = ColorScheme.light;
+    }
+
+    // Topbar & model readiness
+    in-out property <string> model-status-text: "Checking models...";
+    in-out property <bool> models-ready: false;
+    in-out property <string> storage-path: "";
+
+    // Composer state
+    in-out property <string> mode: "text";
+    in-out property <string> prompt: "";
+    in-out property <string> prompt-count: "0 / 4000";
+    in-out property <[string]> size-options: [
+        "Landscape · 320 × 192",
+        "Portrait · 192 × 320",
+        "Square · 256 × 256",
+        "Landscape · 512 × 288",
+        "Portrait · 288 × 512",
+    ];
+    in-out property <int> size-index: 0;
+    in-out property <[string]> frame-options: [
+        "1.63s (39 frames)",
+        "3.04s (73 frames)",
+        "4.46s (107 frames)",
+        "5.17s (124 frames)",
+        "0.21s · Check (5 frames)",
+    ];
+    in-out property <int> frame-index: 2;
+    in-out property <int> iterations: 9;
+    in-out property <string> seed-text: "42";
+    in-out property <string> media-summary: "0 selected · Manage Media";
+    in-out property <string> media-hint: "";
+    in-out property <string> estimate-time: "Pending";
+    in-out property <string> estimate-basis: "";
+    in-out property <bool> busy: false;
+
+    // Preview & active job state
+    in-out property <string> selected-job-id: "";
+    in-out property <string> preview-state: "empty";
+    in-out property <string> preview-badge: "Idle";
+    in-out property <bool> preview-is-image: false;
+    in-out property <bool> has-preview-image: false;
+    in-out property <image> preview-image;
+    in-out property <string> preview-error-title: "";
+    in-out property <string> preview-error-detail: "";
+    in-out property <bool> show-progress: false;
+    in-out property <string> stage-title: "";
+    in-out property <string> elapsed-text: "";
+    in-out property <string> progress-detail: "";
+    in-out property <string> remaining-text: "";
+    in-out property <string> remaining-basis: "";
+    in-out property <float> progress-ratio: 0.0;
+    in-out property <[int]> stage-segments: [0, 0, 0, 0, 0, 0];
+    in-out property <bool> cancelling: false;
+    in-out property <bool> show-result-info: false;
+    in-out property <bool> show-result-actions: false;
+    in-out property <bool> has-logs: false;
+    in-out property <string> result-title: "";
+    in-out property <string> result-meta: "";
+    in-out property <string> export-label: "Save Video";
+
+    // History state
+    in-out property <string> history-count-text: "";
+    in-out property <string> history-page-text: "1 / 1";
+    in-out property <bool> can-history-prev: false;
+    in-out property <bool> can-history-next: false;
+    in-out property <[HistoryCardData]> history-items: [];
+
+    // Modals & toast notice
+    in-out property <bool> show-settings: false;
+    in-out property <[ModelSlotData]> model-slots: [];
+    in-out property <bool> show-media: false;
+    in-out property <[MediaItemData]> media-items: [];
+    in-out property <bool> show-logs: false;
+    in-out property <string> logs-text: "";
+    in-out property <bool> notice-visible: false;
+    in-out property <bool> notice-is-error: false;
+    in-out property <string> notice-text: "";
+
+    // Callbacks
+    callback select-mode(string);
+    callback prompt-edited(string);
+    callback fill-example(int);
+    callback params-changed();
+    callback randomize-seed();
+    callback generate-clicked();
+    callback cancel-clicked();
+    callback pick-media(string);
+    callback remove-media(int);
+    callback toggle-soundtrack(int);
+    callback pick-soundtrack(int);
+    callback select-job(string);
+    callback history-prev();
+    callback history-next();
+    callback import-clicked();
+    callback reuse-selected();
+    callback reveal-selected();
+    callback export-selected();
+    callback open-video-selected();
+    callback open-logs();
+    callback open-settings();
+    callback edit-model-slot(string, string);
+    callback browse-model-slot(string);
+    callback auto-discover-models();
+    callback save-settings();
+
+    VerticalLayout {
+        // 1. Topbar
+        Rectangle {
+            height: 54px;
+            background: Theme.topbar;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                alignment: space-between;
+
+                Text {
+                    text: "mininfer Studio";
+                    color: Theme.ink;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: end;
+                    Rectangle {
+                        width: 28px;
+                        accessible-role: text;
+                        accessible-label: root.model-status-text;
+                        Rectangle {
+                            width: 9px;
+                            height: 9px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: self.width / 2;
+                            background: root.models-ready ? #24804e : #a56300;
+                        }
+                        Tooltip { text: @markdown("\{root.model-status-text}"); }
+                    }
+                    Rectangle {
+                        width: 78px;
+                        height: 30px;
+                        y: 12px;
+                        SecondaryButton {
+                            width: 100%;
+                            text: "Settings";
+                            clicked => { root.open-settings(); }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.border;
+            }
+        }
+
+        // 2. Main Workspace
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding: 14px;
+            spacing: 14px;
+
+            // Left Composer Panel
+            Rectangle {
+                width: 356px;
+                background: Theme.panel;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+
+                    // 4-Mode Segmented Switch
+                    Rectangle {
+                        height: 34px;
+                        background: Theme.groove;
+                        border-radius: 6px;
+                        HorizontalLayout {
+                            padding: 3px;
+                            spacing: 3px;
+                            ModeTab {
+                                horizontal-stretch: 1;
+                                label: "Text";
+                                active: root.mode == "text";
+                                clicked => { root.select-mode("text"); }
+                            }
+                            ModeTab {
+                                horizontal-stretch: 1;
+                                label: "Keyframes";
+                                active: root.mode == "keyframes";
+                                clicked => { root.select-mode("keyframes"); }
+                            }
+                            ModeTab {
+                                horizontal-stretch: 1;
+                                label: "Reference";
+                                active: root.mode == "reference";
+                                clicked => { root.select-mode("reference"); }
+                            }
+                            ModeTab {
+                                horizontal-stretch: 1;
+                                label: "Image";
+                                active: root.mode == "image";
+                                clicked => { root.select-mode("image"); }
+                            }
+                        }
+                    }
+
+                    // Prompt Header + Input
+                    HorizontalLayout {
+                        height: 20px;
+                        alignment: space-between;
+                        Text {
+                            text: "Prompt";
+                            color: Theme.ink;
+                            font-size: 12px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: root.prompt-count;
+                            color: Theme.ink-muted;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    TextEdit {
+                        vertical-stretch: 1;
+                        min-height: 96px;
+                        wrap: word-wrap;
+                        placeholder-text: root.mode == "image"
+                            ? "Describe subject, composition, lighting, and typography (use Picture 1..16 for references)"
+                            : "Describe visuals, motion, and audio";
+                        text <=> root.prompt;
+                        edited(val) => { root.prompt-edited(val); }
+                    }
+
+                    // Example Chips
+                    HorizontalLayout {
+                        height: 24px;
+                        spacing: 6px;
+                        alignment: start;
+                        SecondaryButton {
+                            height: 24px;
+                            text: "Red Toy Car";
+                            clicked => { root.fill-example(0); }
+                        }
+                        SecondaryButton {
+                            height: 24px;
+                            text: "Rainy Cafe";
+                            clicked => { root.fill-example(1); }
+                        }
+                        SecondaryButton {
+                            height: 24px;
+                            text: "Sunset Waves";
+                            clicked => { root.fill-example(2); }
+                        }
+                    }
+
+                    // Conditional Materials Section
+                    if root.mode != "text" : VerticalLayout {
+                        spacing: 4px;
+                        if root.mode == "keyframes" : HorizontalLayout {
+                            spacing: 6px;
+                            DashedAddButton {
+                                horizontal-stretch: 1;
+                                text: "+ First Frame";
+                                enabled: !root.busy;
+                                clicked => { root.pick-media("first_frame"); }
+                            }
+                            DashedAddButton {
+                                horizontal-stretch: 1;
+                                text: "+ Last Frame";
+                                enabled: !root.busy;
+                                clicked => { root.pick-media("last_frame"); }
+                            }
+                        }
+                        if root.mode == "reference" : HorizontalLayout {
+                            spacing: 6px;
+                            DashedAddButton {
+                                horizontal-stretch: 1;
+                                text: "+ Image";
+                                enabled: !root.busy;
+                                clicked => { root.pick-media("image"); }
+                            }
+                            DashedAddButton {
+                                horizontal-stretch: 1;
+                                text: "+ Audio";
+                                enabled: !root.busy;
+                                clicked => { root.pick-media("audio"); }
+                            }
+                            DashedAddButton {
+                                horizontal-stretch: 1;
+                                text: "+ Video";
+                                enabled: !root.busy;
+                                clicked => { root.pick-media("video"); }
+                            }
+                        }
+                        if root.mode == "image" : HorizontalLayout {
+                            DashedAddButton {
+                                horizontal-stretch: 1;
+                                text: "+ Add Reference Image (Optional)";
+                                enabled: !root.busy;
+                                clicked => { root.pick-media("image"); }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: end;
+                            TextLinkButton {
+                                text: root.media-summary;
+                                clicked => { root.show-media = true; }
+                            }
+                        }
+                    }
+
+                    // Form Grid (Size / Frames / Iterations / Seed)
+                    VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text { text: "Resolution"; color: Theme.ink-secondary; font-size: 11px; }
+                                ComboBox {
+                                    height: 32px;
+                                    model: root.size-options;
+                                    current-index <=> root.size-index;
+                                    selected(_) => { root.params-changed(); }
+                                }
+                            }
+                            if root.mode != "image" : VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text { text: "Duration"; color: Theme.ink-secondary; font-size: 11px; }
+                                ComboBox {
+                                    height: 32px;
+                                    model: root.frame-options;
+                                    current-index <=> root.frame-index;
+                                    selected(_) => { root.params-changed(); }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text { text: "Steps"; color: Theme.ink-secondary; font-size: 11px; }
+                                SpinBox {
+                                    height: 32px;
+                                    minimum: 1;
+                                    maximum: 50;
+                                    value <=> root.iterations;
+                                    edited(_) => { root.params-changed(); }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px;
+                                Text { text: "Seed"; color: Theme.ink-secondary; font-size: 11px; }
+                                HorizontalLayout {
+                                    spacing: 5px;
+                                    LineEdit {
+                                        height: 32px;
+                                        horizontal-stretch: 1;
+                                        text <=> root.seed-text;
+                                    }
+                                    SecondaryButton {
+                                        height: 32px;
+                                        min-width: 34px;
+                                        text: "⤨";
+                                        clicked => { root.randomize-seed(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Footer: Estimate + Generate Button
+                    Rectangle { height: 1px; background: Theme.divider; }
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text { text: "Estimated Time"; color: Theme.ink-secondary; font-size: 12px; }
+                            Text {
+                                text: root.estimate-time;
+                                color: Theme.ink;
+                                font-size: 12px;
+                                font-weight: 600;
+                            }
+                        }
+                        if root.estimate-basis != "" : Text {
+                            text: root.estimate-basis;
+                            color: Theme.ink-muted;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                        PrimaryButton {
+                            text: root.busy ? "Generating..." : "Generate";
+                            enabled: !root.busy;
+                            clicked => { root.generate-clicked(); }
+                        }
+                    }
+                }
+            }
+
+            // Right Column: Preview + History
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 12px;
+
+                // Preview Panel
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: Theme.panel;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 10px;
+
+                        HorizontalLayout {
+                            height: 22px;
+                            alignment: space-between;
+                            Text {
+                                text: "Preview";
+                                color: Theme.ink;
+                                font-size: 13px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: root.preview-badge;
+                                color: Theme.ink-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        // Preview Canvas
+                        Rectangle {
+                            vertical-stretch: 1;
+                            border-radius: 6px;
+                            background: root.preview-state == "completed" && root.has-preview-image
+                                ? Theme.dark-canvas
+                                : Theme.groove;
+                            clip: true;
+
+                            if root.preview-state == "empty" : VerticalLayout {
+                                alignment: center;
+                                spacing: 8px;
+                                Text {
+                                    text: "▷";
+                                    color: Theme.ink-muted;
+                                    font-size: 30px;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "No output yet";
+                                    color: Theme.ink-muted;
+                                    font-size: 13px;
+                                    horizontal-alignment: center;
+                                }
+                            }
+
+                            if root.preview-state == "running" : VerticalLayout {
+                                alignment: center;
+                                spacing: 8px;
+                                Text {
+                                    text: "● ● ●";
+                                    color: Theme.ink-secondary;
+                                    font-size: 18px;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "Generating";
+                                    color: Theme.ink;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "Output will appear here when finished";
+                                    color: Theme.ink-muted;
+                                    font-size: 12px;
+                                    horizontal-alignment: center;
+                                }
+                            }
+
+                            if root.preview-state == "completed" && root.has-preview-image : Image {
+                                width: 100%;
+                                height: 100%;
+                                source: root.preview-image;
+                                image-fit: contain;
+                            }
+
+                            if root.preview-state == "completed" && !root.preview-is-image : Rectangle {
+                                width: 148px;
+                                height: 36px;
+                                x: (parent.width - self.width) / 2;
+                                y: parent.height - self.height - 14px;
+                                border-radius: 18px;
+                                background: Theme.dark-pill;
+                                border-width: 1px;
+                                border-color: #ffffff38;
+
+                                Text {
+                                    text: "▶ Play Video";
+                                    color: #ffffff;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.open-video-selected(); }
+                                }
+                            }
+
+                            if root.preview-state == "error" : VerticalLayout {
+                                alignment: center;
+                                padding: 24px;
+                                spacing: 10px;
+                                Text {
+                                    text: root.preview-error-title;
+                                    color: Theme.ink;
+                                    font-size: 15px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: root.preview-error-detail;
+                                    color: Theme.ink-muted;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                    horizontal-alignment: center;
+                                }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    SecondaryButton {
+                                        text: "Reuse Parameters & Retry";
+                                        clicked => { root.reuse-selected(); }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Live Progress Area
+                        if root.show-progress : VerticalLayout {
+                            spacing: 6px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text {
+                                    text: root.stage-title;
+                                    color: Theme.ink;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: root.elapsed-text;
+                                    color: Theme.ink-muted;
+                                    font-size: 11px;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                height: 4px;
+                                spacing: 4px;
+                                for seg in root.stage-segments : Rectangle {
+                                    horizontal-stretch: 1;
+                                    border-radius: 2px;
+                                    background: seg == 2
+                                        ? Theme.stage-done
+                                        : (seg == 1 ? Theme.stage-active : Theme.stage-pending);
+                                }
+                            }
+
+                            // Pure monochrome progress track (replaces OS-tinted ProgressIndicator)
+                            Rectangle {
+                                height: 5px;
+                                border-radius: 2.5px;
+                                background: Theme.stage-pending;
+                                clip: true;
+
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    height: parent.height;
+                                    width: parent.width * clamp(root.progress-ratio, 0.0, 1.0);
+                                    border-radius: 2.5px;
+                                    background: Theme.primary;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text {
+                                    text: root.progress-detail;
+                                    color: Theme.ink-muted;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                                TextLinkButton {
+                                    text: root.cancelling ? "Stopping..." : "Cancel";
+                                    enabled: !root.cancelling;
+                                    clicked => { root.cancel-clicked(); }
+                                }
+                            }
+
+                            if root.remaining-text != "" : HorizontalLayout {
+                                alignment: space-between;
+                                Text {
+                                    text: root.remaining-text;
+                                    color: Theme.ink;
+                                    font-size: 11px;
+                                }
+                                Text {
+                                    text: root.remaining-basis;
+                                    color: Theme.ink-muted;
+                                    font-size: 10px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        // Result Metadata & Export Bar
+                        if root.show-result-info : HorizontalLayout {
+                            alignment: space-between;
+                            VerticalLayout {
+                                spacing: 3px;
+                                Text {
+                                    text: root.result-title;
+                                    color: Theme.ink;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: root.result-meta;
+                                    color: Theme.ink-muted;
+                                    font-size: 11px;
+                                }
+                            }
+                            SecondaryButton {
+                                text: root.export-label;
+                                clicked => { root.export-selected(); }
+                            }
+                        }
+
+                        if root.show-result-actions : HorizontalLayout {
+                            spacing: 16px;
+                            alignment: start;
+                            TextLinkButton {
+                                text: "Reuse Parameters";
+                                clicked => { root.reuse-selected(); }
+                            }
+                            TextLinkButton {
+                                text: "Reveal in Finder";
+                                clicked => { root.reveal-selected(); }
+                            }
+                            if root.has-logs : TextLinkButton {
+                                text: "Logs";
+                                clicked => { root.open-logs(); }
+                            }
+                        }
+                    }
+                }
+
+                // History Section
+                VerticalLayout {
+                    spacing: 7px;
+                    HorizontalLayout {
+                        height: 24px;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: "History";
+                                color: Theme.ink;
+                                font-size: 13px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: root.history-count-text;
+                                color: Theme.ink-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: end;
+                            TextLinkButton {
+                                text: "Import";
+                                clicked => { root.import-clicked(); }
+                            }
+                            SecondaryButton {
+                                height: 24px;
+                                min-width: 28px;
+                                text: "‹";
+                                enabled: root.can-history-prev;
+                                clicked => { root.history-prev(); }
+                            }
+                            Text {
+                                text: root.history-page-text;
+                                color: Theme.ink-muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            SecondaryButton {
+                                height: 24px;
+                                min-width: 28px;
+                                text: "›";
+                                enabled: root.can-history-next;
+                                clicked => { root.history-next(); }
+                            }
+                        }
+                    }
+
+                    if root.history-items.length == 0 : Rectangle {
+                        height: 78px;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.subtle;
+                        Text {
+                            text: "No runs yet · Start generating from the left panel";
+                            color: Theme.ink-muted;
+                            font-size: 12px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    if root.history-items.length > 0 : HorizontalLayout {
+                        height: 78px;
+                        spacing: 8px;
+                        for card in root.history-items : Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: card.selected ? Theme.border-selected : Theme.border;
+                            background: card.selected ? Theme.selected-surface : Theme.subtle;
+
+                            VerticalLayout {
+                                padding: 9px;
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text {
+                                        text: card.icon;
+                                        color: Theme.ink-secondary;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                    }
+                                    Text {
+                                        text: card.status;
+                                        color: Theme.ink-muted;
+                                        font-size: 10px;
+                                    }
+                                }
+                                Text {
+                                    text: card.prompt;
+                                    color: Theme.ink;
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: card.meta;
+                                    color: Theme.ink-muted;
+                                    font-size: 10px;
+                                    overflow: elide;
+                                }
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select-job(card.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Model Settings Modal
+    if root.show-settings : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+        TouchArea { clicked => { root.show-settings = false; } }
+
+        Rectangle {
+            width: min(660px, parent.width - 48px);
+            height: min(560px, parent.height - 48px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.panel;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Model Weights";
+                        color: Theme.ink;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    SecondaryButton {
+                        height: 28px;
+                        text: "Auto-Scan Local Models";
+                        enabled: !root.busy;
+                        clicked => { root.auto-discover-models(); }
+                    }
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 10px;
+                        padding-right: 6px;
+                        for slot in root.model-slots : VerticalLayout {
+                            spacing: 4px;
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text {
+                                    text: slot.label;
+                                    color: Theme.ink;
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                }
+                                Text {
+                                    text: slot.path == ""
+                                        ? "Not configured"
+                                        : (slot.ready ? "● Ready" : "File not found");
+                                    color: slot.ready ? Theme.ink : Theme.ink-muted;
+                                    font-size: 11px;
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                LineEdit {
+                                    height: 30px;
+                                    horizontal-stretch: 1;
+                                    text: slot.path;
+                                    placeholder-text: "Select model file path...";
+                                    enabled: !root.busy;
+                                    edited(val) => { root.edit-model-slot(slot.key, val); }
+                                }
+                                SecondaryButton {
+                                    height: 30px;
+                                    text: "Browse...";
+                                    enabled: !root.busy;
+                                    clicked => { root.browse-model-slot(slot.key); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Storage directory: " + root.storage-path;
+                    color: Theme.ink-muted;
+                    font-size: 11px;
+                    overflow: elide;
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 10px;
+                    SecondaryButton {
+                        text: "Cancel";
+                        clicked => { root.show-settings = false; }
+                    }
+                    PrimaryButton {
+                        width: 116px;
+                        height: 32px;
+                        text: "Save Settings";
+                        enabled: !root.busy;
+                        clicked => { root.save-settings(); }
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. Reference Materials Modal
+    if root.show-media : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+        TouchArea { clicked => { root.show-media = false; } }
+
+        Rectangle {
+            width: min(580px, parent.width - 48px);
+            height: min(440px, parent.height - 48px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.panel;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Reference Media";
+                        color: Theme.ink;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    TextLinkButton {
+                        text: "Close";
+                        clicked => { root.show-media = false; }
+                    }
+                }
+
+                Text {
+                    text: root.media-hint;
+                    color: Theme.ink-muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 8px;
+                        if root.media-items.length == 0 : Text {
+                            text: "No reference media added";
+                            color: Theme.ink-muted;
+                            font-size: 12px;
+                            horizontal-alignment: center;
+                        }
+                        for item in root.media-items : Rectangle {
+                            height: item.is-video ? 62px : 42px;
+                            border-radius: 6px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            background: Theme.subtle;
+
+                            HorizontalLayout {
+                                padding: 8px;
+                                spacing: 10px;
+                                Text {
+                                    width: 56px;
+                                    text: item.kind-label;
+                                    color: Theme.ink;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text {
+                                        text: item.name;
+                                        color: Theme.ink-secondary;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                    if item.is-video : HorizontalLayout {
+                                        spacing: 12px;
+                                        alignment: start;
+                                        TextLinkButton {
+                                            text: item.use-soundtrack ? "☑ Use Video Audio" : "☐ Mute Video Audio";
+                                            clicked => { root.toggle-soundtrack(item.index); }
+                                        }
+                                        TextLinkButton {
+                                            text: item.soundtrack-label;
+                                            clicked => { root.pick-soundtrack(item.index); }
+                                        }
+                                    }
+                                }
+                                SecondaryButton {
+                                    height: 26px;
+                                    min-width: 64px;
+                                    text: "Remove";
+                                    clicked => { root.remove-media(item.index); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: end;
+                    SecondaryButton {
+                        text: "Done";
+                        clicked => { root.show-media = false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // 5. Engine Logs Modal
+    if root.show-logs : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+        TouchArea { clicked => { root.show-logs = false; } }
+
+        Rectangle {
+            width: min(680px, parent.width - 48px);
+            height: min(480px, parent.height - 48px);
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.panel;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            TouchArea {}
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Engine Logs";
+                        color: Theme.ink;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    SecondaryButton {
+                        height: 28px;
+                        text: "Close";
+                        clicked => { root.show-logs = false; }
+                    }
+                }
+
+                TextEdit {
+                    vertical-stretch: 1;
+                    read-only: true;
+                    wrap: word-wrap;
+                    text: root.logs-text;
+                }
+            }
+        }
+    }
+
+    // 6. Floating Notice Banner (monochrome: dark bar for errors, light card for info)
+    if root.notice-visible : Rectangle {
+        width: min(560px, parent.width - 40px);
+        height: 40px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 18px;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: root.notice-is-error ? #111111 : Theme.border-strong;
+        background: root.notice-is-error ? #222222 : #f5f5f5;
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 12px;
+            spacing: 12px;
+            alignment: space-between;
+            Text {
+                horizontal-stretch: 1;
+                text: root.notice-text;
+                color: root.notice-is-error ? #ffffff : Theme.ink;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                background: transparent;
+                Text {
+                    text: "×";
+                    color: root.notice-is-error ? #cccccc : Theme.ink-secondary;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.notice-visible = false; }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "custom_linear"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = ["metal"]
+metal = ["burn-dispatch/metal", "cubecl/metal", "dep:cubecl-metal"]
+autodiff = ["burn/autodiff", "burn-dispatch/autodiff"]
+
+[dependencies]
+burn = { workspace = true, features = ["std", "extension", "fusion"] }
+burn-cubecl = { workspace = true, features = ["std", "fusion"] }
+burn-dispatch = { workspace = true, features = ["std", "fusion"] }
+cubecl = { workspace = true, features = ["std"] }
+bytemuck = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+cubecl-metal = { workspace = true, features = ["std"], optional = true }
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-metal = { version = "0.3", features = ["MTLLibrary", "MTLResidencySet"] }
+
+[dev-dependencies]
+half = "2"

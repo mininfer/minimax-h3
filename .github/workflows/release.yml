@@ -1,0 +1,116 @@
+name: Release & Package (Plugin, CLI, GUI)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override (e.g. 0.1.0); defaults to Cargo.toml version"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  PYO3_USE_ABI3_FORWARD_COMPATIBILITY: "1"
+
+jobs:
+  package-macos-arm64:
+    name: Build & Package macOS arm64 (ComfyUI Plugin + CLI + GUI)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: minimax-h3
+    steps:
+      - name: Checkout minimax-h3 repository
+        uses: actions/checkout@v4
+        with:
+          path: minimax-h3
+
+      - name: Checkout sibling mini-neptune repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/mini-neptune
+          ref: "c6986667131e6eb616289c37bb1a00fb85f0f849"
+          path: mini-neptune
+
+      - name: Verify Apple Silicon arm64 host
+        run: |
+          uname -a
+          test "$(uname -m)" = "arm64"
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install the Lean toolchain required by mini-neptune
+        run: |
+          curl -fsSL https://elan.lean-lang.org/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none --no-modify-path
+          toolchain=$(cat ../mini-neptune/crates/neptune-cas/lean/lean-toolchain)
+          "$HOME/.elan/bin/elan" toolchain install "$toolchain"
+          printf '%s\n' "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: minimax-h3
+          shared-key: "macos-arm64-release"
+
+      - name: Set up Python 3.12 for plugin verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check workspace targets
+        run: cargo check --locked --workspace --all-targets
+
+      - name: Build and package ComfyUI plugin, CLI, and mininfer Studio GUI
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            python3 scripts/package_macos.py --version "$INPUT_VERSION" --out-dir dist
+          else
+            python3 scripts/package_macos.py --out-dir dist
+          fi
+
+      - name: Smoke-test packaged CLI, GUI app bundle, and ComfyUI PyO3 plugin
+        run: |
+          mkdir -p /tmp/verify-cli /tmp/verify-gui /tmp/verify-plugin
+          tar -xzf dist/minimax-h3-cli-v*-macos-arm64.tar.gz -C /tmp/verify-cli
+          /tmp/verify-cli/minimax-h3-cli-*/minimax_h3 --help
+
+          unzip -q dist/mininfer-Studio-v*-macos-arm64.app.zip -d /tmp/verify-gui
+          codesign --verify --deep --strict "/tmp/verify-gui/mininfer Studio.app"
+          "/tmp/verify-gui/mininfer Studio.app/Contents/MacOS/minimax_h3" --help
+
+          unzip -q dist/ComfyUI-mininfer-v*-macos-arm64.zip -d /tmp/verify-plugin
+          python3 scripts/comfyui/test_plugin.py --plugin-dir /tmp/verify-plugin/ComfyUI-mininfer --skip-torch --skip-metal
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: minimax-h3-macos-arm64-packages
+          path: |
+            minimax-h3/dist/*.zip
+            minimax-h3/dist/*.tar.gz
+            minimax-h3/dist/*.dmg
+            minimax-h3/dist/*.whl
+            minimax-h3/dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            minimax-h3/dist/*.zip
+            minimax-h3/dist/*.tar.gz
+            minimax-h3/dist/*.dmg
+            minimax-h3/dist/*.whl
+            minimax-h3/dist/SHA256SUMS.txt
